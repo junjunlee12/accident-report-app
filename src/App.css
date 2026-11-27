@@ -244,6 +244,25 @@
   flex: 1;
 }
 
+.incident-time-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 8px;
+}
+
+.incident-time-fields .form-group {
+  margin-bottom: 0;
+}
+
+.incident-time-fields .form-input,
+.incident-time-fields .form-select {
+  min-height: 42px;
+}
+
+.custom-weather-input {
+  margin-top: 6px;
+}
+
 .sub-input-row {
   display: flex;
   gap: 8px;

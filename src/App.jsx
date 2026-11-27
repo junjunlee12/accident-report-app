@@ -19,7 +19,7 @@ const INITIAL_FORM = {
   rank: '', name: '', phone: '', birthDate: '',
   workExperienceYears: '', workExperienceMonths: '',
   description: '', externalReportStatus: '', externalReportDetail: '',
-  weather: '', temperature: '', employmentDate: '', cause: '', opinion: '',
+  weather: '', customWeather: false, temperature: '', employmentDate: '', cause: '', opinion: '',
   damageNone: false,
   damageHuman: false, damageHumanDetail: '',
   damageProperty: false, damagePropertyDetail: '',

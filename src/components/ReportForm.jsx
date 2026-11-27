@@ -65,6 +65,8 @@ async function captureMapImage(lat, lng) {
   return mapCanvas.toDataURL('image/jpeg', 0.85)
 }
 
+const WEATHER_OPTIONS = ['맑음', '구름 많음', '흐림', '비', '눈', '진눈깨비', '안개']
+
 export default function ReportForm({ formData, setFormData, initialForm, deptId }) {
   const fileInputRef = useRef(null)
   const [showModal, setShowModal] = useState(false)
@@ -464,10 +466,11 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
         <div className="form-section-title">
           <span className="num">4</span> 일시 <span className="required">*</span>
         </div>
-        <div className="form-row">
+        <div className="incident-time-fields">
           <div className="form-group">
-            <label className="form-label">날짜 <span className="required">*</span></label>
+            <label className="form-label" htmlFor="incident-date">날짜 <span className="required">*</span></label>
             <input
+              id="incident-date"
               type="date"
               className="form-input"
               value={form.date}
@@ -475,23 +478,42 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
             />
           </div>
           <div className="form-group">
-            <label className="form-label">시간</label>
+            <label className="form-label" htmlFor="incident-time">시간</label>
             <input
+              id="incident-time"
               type="time"
               className="form-input"
               value={form.time}
               onChange={e => update('time', e.target.value)}
             />
           </div>
-        </div>
-        <div className="form-row">
-          <label className="form-group">일기
-            <input className="form-input" value={form.weather} onChange={e => update('weather', e.target.value)} />
-          </label>
-          <label className="form-group">현재기온 (°C)
-            <input className="form-input" type="number" step="any"
+          <div className="form-group">
+            <label className="form-label" htmlFor="incident-weather">일기</label>
+            <select id="incident-weather" className="form-select"
+              value={form.customWeather ? 'custom' : form.weather}
+              onChange={e => {
+                const selection = e.target.value
+                setForm(prev => ({
+                  ...prev,
+                  customWeather: selection === 'custom',
+                  weather: selection === 'custom' ? '' : selection,
+                }))
+              }}>
+              <option value="">선택</option>
+              {WEATHER_OPTIONS.map(weather => <option key={weather}>{weather}</option>)}
+              <option value="custom">직접 입력</option>
+            </select>
+            {form.customWeather && (
+              <input className="form-input custom-weather-input" type="text"
+                aria-label="일기 직접 입력" placeholder="일기 직접 입력"
+                value={form.weather} onChange={e => update('weather', e.target.value)} />
+            )}
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="incident-temperature">현재기온 (°C)</label>
+            <input id="incident-temperature" className="form-input" type="number" step="any"
               value={form.temperature} onChange={e => update('temperature', e.target.value)} />
-          </label>
+          </div>
         </div>
       </div>
 
