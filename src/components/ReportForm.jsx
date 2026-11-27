@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { saveReport, getAdminSettings } from '../utils/storage'
 import { generatePDF } from '../utils/pdfGenerator'
+import { generateHWPX, zipReportForEmail } from '../utils/hwpxGenerator'
 import { DEFAULT_PROJECTS, getProjectNames, getCompaniesByProject } from '../config/projects'
 
 // OSM 타일 기반 위치 지도 이미지 생성 (API 키 불필요)
@@ -68,6 +69,7 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
   const fileInputRef = useRef(null)
   const [showModal, setShowModal] = useState(false)
   const [submittedReport, setSubmittedReport] = useState(null)
+  const [submittedHWPX, setSubmittedHWPX] = useState(null)
   const [projects, setProjects] = useState(DEFAULT_PROJECTS)
 
   // localStorage 캐시에서 즉시 읽기 (서버 슬립 중에도 모의훈련 탭 바로 표시)
@@ -199,6 +201,8 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
     if (!form.damageNone && !form.damageHuman && !form.damageProperty) missing.push('피해정도')
     if (!form.action.trim()) missing.push('조치 및 결과')
     if (form.photos.length === 0) missing.push('현장 및 피해사진')
+    if (!form.externalReportStatus) missing.push('외부 신고 여부')
+    if (form.externalReportStatus === 'yes' && !form.externalReportDetail.trim()) missing.push('외부 신고 상세 내용')
     if (!form.privacyAgreed) missing.push('개인정보 수집 동의')
     return missing
   }
@@ -215,6 +219,7 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
 
     setSubmitting(true)
     setSendResult('')
+    setSubmittedHWPX(null)
 
     try {
       const displayCompany = getDisplayCompany()
@@ -244,8 +249,9 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
       const reportWithPhotos = { ...report, photos: photosCopy, gpsImage }
       setSubmittedReport(reportWithPhotos)
 
-      const pdfBlob = await generatePDF(reportWithPhotos)
-      const result = await sendNotification(reportWithPhotos, pdfBlob)
+      const hwpxBlob = await generateHWPX(reportWithPhotos, deptId)
+      setSubmittedHWPX(hwpxBlob)
+      const result = await sendNotification(reportWithPhotos, hwpxBlob)
 
       setSendResult(result)
       setShowModal(true)
@@ -257,10 +263,12 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
     }
   }
 
-  const sendNotification = async (report, pdfBlob) => {
+  const sendNotification = async (report, hwpxBlob) => {
     try {
       const formData = new FormData()
-      formData.append('pdf', pdfBlob, `사고보고서(${report.date}).pdf`)
+      const filename = `사고보고서(${report.date})`
+      const zip = await zipReportForEmail(hwpxBlob, `${filename}.hwpx`)
+      formData.append('hwpxZip', zip, `${filename}.zip`)
       formData.append('data', JSON.stringify({
         reportSummary: {
           isVehicleAccident: report.isVehicleAccident,
@@ -288,6 +296,15 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
     } catch (err) {
       return '서버 연결 실패: ' + err.message
     }
+  }
+
+  const handleDownloadHWPX = () => {
+    const url = URL.createObjectURL(submittedHWPX)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `사고보고서(${submittedReport.date}).hwpx`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const handleDownloadPDF = async () => {
@@ -467,6 +484,15 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
             />
           </div>
         </div>
+        <div className="form-row">
+          <label className="form-group">일기
+            <input className="form-input" value={form.weather} onChange={e => update('weather', e.target.value)} />
+          </label>
+          <label className="form-group">현재기온 (°C)
+            <input className="form-input" type="number" step="any"
+              value={form.temperature} onChange={e => update('temperature', e.target.value)} />
+          </label>
+        </div>
       </div>
 
       {/* 5. 인적사항 */}
@@ -527,6 +553,10 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
                   onChange={e => update('birthDate', e.target.value)}
                 />
               </div>
+              <label className="form-group">입사년월일
+                <input className="form-input" type="date" value={form.employmentDate}
+                  onChange={e => update('employmentDate', e.target.value)} />
+              </label>
             </div>
             <div className="form-group">
               <label className="form-label">동업무경력</label>
@@ -606,6 +636,26 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
           onChange={e => update('description', e.target.value)}
           rows={4}
         />
+        <label className="form-label" htmlFor="external-report-status">외부 신고 여부</label>
+        <select id="external-report-status" className="form-select"
+          value={form.externalReportStatus}
+          onChange={e => update('externalReportStatus', e.target.value)}>
+          <option value="">선택</option>
+          <option value="yes">신고함</option>
+          <option value="no">신고하지 않음</option>
+        </select>
+        {form.externalReportStatus === 'yes' && (
+          <>
+            <label className="form-label" htmlFor="external-report-detail">외부 신고 상세 내용</label>
+            <textarea id="external-report-detail" className="form-textarea" rows={2}
+              placeholder="예: 119 신고 시각, 후송 병원 및 현재 상황"
+              value={form.externalReportDetail}
+              onChange={e => update('externalReportDetail', e.target.value)} />
+          </>
+        )}
+        <label className="form-label" htmlFor="accident-cause">원인</label>
+        <textarea id="accident-cause" className="form-textarea" rows={2}
+          value={form.cause} onChange={e => update('cause', e.target.value)} />
       </div>
 
       {/* 7. 피해정도 */}
@@ -682,6 +732,9 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
           onChange={e => update('action', e.target.value)}
           rows={3}
         />
+        <label className="form-label" htmlFor="department-opinion">소속장 의견</label>
+        <textarea id="department-opinion" className="form-textarea" rows={2}
+          value={form.opinion} onChange={e => update('opinion', e.target.value)} />
       </div>
 
       {/* 9. 첨부파일 */}
@@ -806,6 +859,11 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
             <button className="modal-btn" onClick={handleDownloadPDF} style={{ marginBottom: '8px' }}>
               PDF 다운로드
             </button>
+            {submittedHWPX && (
+              <button className="modal-btn" onClick={handleDownloadHWPX} style={{ marginBottom: '8px' }}>
+                한글 파일 다운로드
+              </button>
+            )}
             <button
               className="modal-btn"
               onClick={resetForm}

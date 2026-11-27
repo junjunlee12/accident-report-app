@@ -298,10 +298,14 @@ app.get('/api/projects', async (req, res) => {
 })
 
 // ===== 보고서 제출 + 이메일 발송 =====
-app.post('/api/submit-report', upload.single('pdf'), async (req, res) => {
+app.post('/api/submit-report', upload.fields([
+  { name: 'hwpxZip', maxCount: 1 },
+  { name: 'pdf', maxCount: 1 }
+]), async (req, res) => {
   try {
     const { reportSummary } = JSON.parse(req.body.data)
-    const pdfBuffer = req.file?.buffer
+    const hwpxZip = req.files?.hwpxZip?.[0]
+    const attachment = hwpxZip || req.files?.pdf?.[0]
     const deptId = reportSummary.deptId
     const key = deptId ? `dept_${deptId}` : 'admin_settings'
 
@@ -346,7 +350,7 @@ app.post('/api/submit-report', upload.single('pdf'), async (req, res) => {
               <tr><td style="padding: 8px; border: 1px solid #e2e8f0; background: #f0f4f8; font-weight: bold;">일시</td><td style="padding: 8px; border: 1px solid #e2e8f0;">${reportSummary.date} ${reportSummary.time || ''}</td></tr>
             </table>
             <p style="margin-top: 16px; color: #718096; font-size: 14px;">
-              상세 내용은 첨부된 PDF 파일을 확인하세요.
+              ${hwpxZip ? '첨부된 ZIP 파일을 풀면 한글에서 편집할 수 있는 HWPX 보고서가 나옵니다.' : '상세 내용은 첨부된 PDF 파일을 확인하세요.'}
             </p>
           </div>
           <div style="padding: 12px; text-align: center; color: #a0aec0; font-size: 12px;">
@@ -354,9 +358,9 @@ app.post('/api/submit-report', upload.single('pdf'), async (req, res) => {
           </div>
         </div>
       `,
-      attachments: pdfBuffer ? [{
-        filename: `report-${reportSummary.date}.pdf`,
-        content: pdfBuffer
+      attachments: attachment ? [{
+        filename: `report-${reportSummary.date}.${hwpxZip ? 'zip' : 'pdf'}`,
+        content: attachment.buffer
       }] : []
     })
 
