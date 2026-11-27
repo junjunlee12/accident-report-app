@@ -45,8 +45,8 @@ function reportFields(report, department) {
   }
 }
 
-function pictureXml(template, photo, index) {
-  const scale = Math.min(18425 / photo.width, 17007 / photo.height)
+function pictureXml(template, photo, index, maxWidth, maxHeight) {
+  const scale = Math.min(maxWidth / photo.width, maxHeight / photo.height)
   const width = Math.round(photo.width * scale)
   const height = Math.round(photo.height * scale)
   return template
@@ -63,19 +63,97 @@ function pictureXml(template, photo, index) {
     .replace(/dimwidth="\d+" dimheight="\d+"/, `dimwidth="${width}" dimheight="${height}"`)
 }
 
+// HWPX stores dimensions in 1/7200-inch units. Reserve room for line
+// wrapping and the report title before assigning the photo row its height.
+function estimatedCellHeight(cell) {
+  const [, width, minimum] = cell.match(/<hp:cellSz width="(\d+)" height="(\d+)"/)
+  const lineWidth = (Number(width) - 420) / 1000
+  const paragraphs = cell.match(/<hp:p\b[^>]*>[\s\S]*?<\/hp:p>/g) ?? []
+  let lines = 0
+  for (const paragraph of paragraphs) {
+    const text = [...paragraph.matchAll(/<hp:t>([\s\S]*?)<\/hp:t>/g)].map(match => match[1]).join('')
+    for (const line of text.split('<hp:lineBreak/>')) {
+      const plain = line.replace(/&(?:amp|lt|gt|quot|apos);/g, '&')
+      const units = [...plain].reduce((sum, char) => sum + (/^[\x00-\x7F]$/.test(char) ? 0.62 : 1), 0)
+      lines += Math.max(1, Math.ceil(units / lineWidth))
+    }
+  }
+  return Math.max(Number(minimum), lines * 1700 + 282)
+}
+
+const rowPattern = /<hp:tr>[\s\S]*?<\/hp:tr>/g
+const cellPattern = /<hp:tc\b[\s\S]*?<\/hp:tc>/g
+const picturePattern = /<hp:pic\b[\s\S]*?<\/hp:pic>/g
+
+function appendixParagraph(content, { newPage = false, heading = false } = {}) {
+  return `<hp:p id="0" paraPrIDRef="17" styleIDRef="0" pageBreak="${Number(newPage)}" columnBreak="0" merged="0"><hp:run charPrIDRef="${heading ? 14 : 17}">${content}</hp:run></hp:p>`
+}
+
+function layOutPhotos(section, photos) {
+  const rows = section.match(rowPattern)
+  const photoRowIndex = rows.findIndex(row => row.includes('⑩사진'))
+  const originalPhotoRow = rows[photoRowIndex]
+  const [labelCell, leftCell, rightCell] = originalPhotoRow.match(cellPattern)
+  const photoTemplates = originalPhotoRow.match(picturePattern)
+  const bodyHeight = rows.reduce((height, row, index) => {
+    if (index === photoRowIndex || index === photoRowIndex + 1) return height
+    return height + Math.max(...row.match(cellPattern).map(cell => {
+      return /rowSpan="1"/.test(cell) ? estimatedCellHeight(cell) : 0
+    }))
+  }, 0)
+  const maxPhotoHeight = Math.min(22000, 67000 - bodyHeight)
+  const useAppendix = photos.length > 2 || (photos.length > 0 && maxPhotoHeight < 5500)
+  const twoColumns = photos.length === 2 && !useAppendix
+  const photoWidth = twoColumns ? 18425 : 37300
+  const pictures = photos.map((photo, index) => pictureXml(
+    photoTemplates[index % 2], photo, index,
+    useAppendix ? 22400 : photoWidth,
+    useAppendix ? 28500 : maxPhotoHeight,
+  ))
+  const rowHeight = useAppendix || !photos.length ? 2200 : 282 + Math.max(...photos.map(photo =>
+    Math.round(Math.min(maxPhotoHeight, photoWidth * photo.height / photo.width)),
+  ))
+  const setHeight = cell => cell.replace(/(<hp:cellSz width="\d+" height=")\d+/, (_, prefix) => prefix + rowHeight)
+  const firstCell = setHeight(labelCell.replace('rowSpan="2"', 'rowSpan="1"'))
+  const placePicture = (cell, content) => setHeight(cell
+    .replace('paraPrIDRef="0"', 'paraPrIDRef="17"')
+    .replace(picturePattern, content))
+  let photoCell = placePicture(
+    leftCell, useAppendix ? '<hp:t>붙임 현장 및 피해사진 참조</hp:t>' : pictures[0] ?? '<hp:t/>',
+  )
+  if (!twoColumns) {
+    photoCell = photoCell.replace('colSpan="4"', 'colSpan="7"').replace('width="19054"', 'width="38109"')
+  }
+  const secondCell = twoColumns ? placePicture(rightCell, pictures[1]) : ''
+  const newPhotoRow = `<hp:tr>${firstCell}${photoCell}${secondCell}</hp:tr>`
+  const body = section
+    .replace(originalPhotoRow + rows[photoRowIndex + 1], newPhotoRow)
+    .replace(/rowAddr="(1[1-3])"/g, (_, index) => `rowAddr="${Number(index) - 1}"`)
+    .replace(/(<hp:tbl\b[^>]*?)pageBreak="NONE"([^>]*?)rowCnt="14"/, '$1pageBreak="CELL"$2rowCnt="13"')
+    .replace(/(<hp:tbl\b[^>]*><hp:sz\b[^>]*? height=")\d+/, (_, prefix) => prefix + (bodyHeight + rowHeight))
+  if (!useAppendix) return body
+
+  let appendix = ''
+  for (let index = 0; index < pictures.length; index += 2) {
+    if (index % 4 === 0) {
+      appendix += appendixParagraph('<hp:t>붙임  현장 및 피해사진</hp:t>', { newPage: true, heading: true })
+    }
+    const pair = pictures.slice(index, index + 2)
+    const caption = pair.map((_, offset) => `사진 ${index + offset + 1}`).join(' · ')
+    appendix += appendixParagraph(`<hp:t>${caption}</hp:t>`)
+    appendix += appendixParagraph(pair.join('<hp:t>　</hp:t>'))
+  }
+  return body.replace('</hs:sec>', appendix + '</hs:sec>')
+}
+
 export function fillReportTemplate(template, report, department) {
   const entries = unzipSync(template)
   const fields = reportFields(report, department)
   const photos = report.photos
-  let slot = 0
-  const section = strFromU8(entries['Contents/section0.xml'])
-    .replace(/<hp:pic\b[\s\S]*?<\/hp:pic>/g, picture => {
-      const column = slot++
-      return photos.map((photo, index) => index % 2 === column
-        ? pictureXml(picture, photo, index)
-        : '').filter(Boolean).join('<hp:t><hp:lineBreak/></hp:t>')
-    })
+  const filledSection = strFromU8(entries['Contents/section0.xml'])
+    .replace('조치 및 결과~', '조치 및 결과')
     .replace(/\{\{(\w+)\}\}/g, (_, field) => escapeXml(fields[field]))
+  const section = layOutPhotos(filledSection, photos)
   const manifest = photos.map((photo, index) => {
     const path = `BinData/photo${index}.jpg`
     entries[path] = Uint8Array.from(atob(photo.data.slice('data:image/jpeg;base64,'.length)), char => char.charCodeAt(0))
