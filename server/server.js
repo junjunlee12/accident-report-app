@@ -17,6 +17,10 @@ const webpush = require('web-push')
 
 const app = express()
 const upload = multer({ storage: multer.memoryStorage() })
+const uploadReport = upload.fields([
+  { name: 'hwpxZip', maxCount: 1 },
+  { name: 'pdf', maxCount: 1 }
+])
 
 // CORS 제한 - 허용된 도메인만
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)
@@ -298,12 +302,23 @@ app.get('/api/projects', async (req, res) => {
 })
 
 // ===== 보고서 제출 + 이메일 발송 =====
-app.post('/api/submit-report', upload.fields([
-  { name: 'hwpxZip', maxCount: 1 },
-  { name: 'pdf', maxCount: 1 }
-]), async (req, res) => {
+app.post('/api/submit-report', (req, res, next) => {
+  uploadReport(req, res, error => {
+    if (!error) return next()
+    console.error('보고서 첨부 처리 실패:', error)
+    res.status(400).json({ success: false, message: '보고서 첨부 파일을 처리하지 못했습니다.' })
+  })
+}, async (req, res) => {
+  let reportSummary
   try {
-    const { reportSummary } = JSON.parse(req.body.data)
+    reportSummary = JSON.parse(req.body.data)?.reportSummary
+  } catch {
+    return res.status(400).json({ success: false, message: '보고서 입력 정보를 읽을 수 없습니다.' })
+  }
+  if (!reportSummary || typeof reportSummary !== 'object') {
+    return res.status(400).json({ success: false, message: '보고서 입력 정보가 비어 있습니다.' })
+  }
+  try {
     const hwpxZip = req.files?.hwpxZip?.[0]
     const attachment = hwpxZip || req.files?.pdf?.[0]
     const deptId = reportSummary.deptId

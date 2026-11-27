@@ -211,6 +211,7 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
 
   const [submitting, setSubmitting] = useState(false)
   const [sendResult, setSendResult] = useState('')
+  const [sendSucceeded, setSendSucceeded] = useState(false)
 
   const handleSubmit = async () => {
     const missing = validate()
@@ -221,6 +222,7 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
 
     setSubmitting(true)
     setSendResult('')
+    setSendSucceeded(false)
     setSubmittedHWPX(null)
 
     try {
@@ -255,7 +257,8 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
       setSubmittedHWPX(hwpxBlob)
       const result = await sendNotification(reportWithPhotos, hwpxBlob)
 
-      setSendResult(result)
+      setSendResult(result.message)
+      setSendSucceeded(result.success)
       setShowModal(true)
     } catch (err) {
       setSendResult('오류: ' + err.message)
@@ -293,10 +296,14 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
         method: 'POST',
         body: formData
       })
-      const result = await res.json()
-      return result.message || (result.success ? '발송 완료' : '발송 실패')
-    } catch (err) {
-      return '서버 연결 실패: ' + err.message
+      if (!res.headers.get('content-type')?.includes('application/json')) {
+        return { success: false, message: `발송 실패: 서버에서 보고서를 처리하지 못했습니다 (HTTP ${res.status}).` }
+      }
+      const result = await res.json().catch(() => null)
+      const success = res.ok && result?.success === true
+      return { success, message: result?.message || (success ? '발송 완료' : '발송 실패: 서버 응답을 확인할 수 없습니다.') }
+    } catch {
+      return { success: false, message: '발송 실패: 서버에 연결할 수 없습니다.' }
     }
   }
 
@@ -859,14 +866,14 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: '48px', marginBottom: '12px' }}>&#x2705;</div>
-            <h3>보고서가 제출되었습니다</h3>
+            <div style={{ fontSize: '48px', marginBottom: '12px' }}>{sendSucceeded ? '✅' : '⚠️'}</div>
+            <h3>{sendSucceeded ? '보고서가 제출되었습니다' : '보고서를 발송하지 못했습니다'}</h3>
             {sendResult && (
               <div style={{
                 padding: '8px 12px', borderRadius: '6px', marginBottom: '12px',
                 fontSize: '13px',
-                background: sendResult.includes('실패') || sendResult.includes('오류') ? '#fed7d7' : '#c6f6d5',
-                color: sendResult.includes('실패') || sendResult.includes('오류') ? '#c53030' : '#276749'
+                background: sendSucceeded ? '#c6f6d5' : '#fed7d7',
+                color: sendSucceeded ? '#276749' : '#c53030'
               }}>
                 {sendResult}
               </div>
