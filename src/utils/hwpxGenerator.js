@@ -1,6 +1,18 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import templateUrl from '../assets/report-template.hwpx?url'
 
+const REPORT_TITLE = '재난(산업재해)발생보고서'
+const DRILL_REPORT_TITLE = '(모의훈련) 재난(산업재해 발생보고서)'
+
+function applyDrillTitle(section) {
+  const ruleWidth = 34000
+  return section.replace(REPORT_TITLE, DRILL_REPORT_TITLE)
+    .replace(/<hp:line\b[\s\S]*?<\/hp:line>/, rule => rule
+      .replaceAll('width="22313"', `width="${ruleWidth}"`)
+      .replace('centerX="11156"', `centerX="${ruleWidth / 2}"`)
+      .replace('e1="223.13"', `e1="${ruleWidth / 100}"`))
+}
+
 const escapeXml = value => String(value ?? '')
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
   .replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char])
@@ -153,14 +165,15 @@ export function fillReportTemplate(template, report, department) {
   const filledSection = strFromU8(entries['Contents/section0.xml'])
     .replace('조치 및 결과~', '조치 및 결과')
     .replace(/\{\{(\w+)\}\}/g, (_, field) => escapeXml(fields[field]))
-  const section = layOutPhotos(filledSection, photos)
+  const section = layOutPhotos(report.isMockDrill ? applyDrillTitle(filledSection) : filledSection, photos)
   const manifest = photos.map((photo, index) => {
     const path = `BinData/photo${index}.jpg`
     entries[path] = Uint8Array.from(atob(photo.data.slice('data:image/jpeg;base64,'.length)), char => char.charCodeAt(0))
     return `<opf:item id="photo${index}" href="${path}" media-type="image/jpeg" isEmbeded="1"/>`
   }).join('')
   entries['Contents/section0.xml'] = strToU8(section)
-  entries['Contents/content.hpf'] = strToU8(strFromU8(entries['Contents/content.hpf']).replace('{{images}}', manifest))
+  const content = strFromU8(entries['Contents/content.hpf']).replace('{{images}}', manifest)
+  entries['Contents/content.hpf'] = strToU8(report.isMockDrill ? content.replace(REPORT_TITLE, DRILL_REPORT_TITLE) : content)
   return zipSync({ mimetype: [entries.mimetype, { level: 0 }], ...Object.fromEntries(
     Object.entries(entries).filter(([name]) => name !== 'mimetype'),
   ) })
