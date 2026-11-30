@@ -72,23 +72,47 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
   const [showModal, setShowModal] = useState(false)
   const [submittedReport, setSubmittedReport] = useState(null)
   const [submittedHWPX, setSubmittedHWPX] = useState(null)
-  const [projects, setProjects] = useState(DEFAULT_PROJECTS)
+  const [projectConfig, setProjectConfig] = useState(null)
 
   // localStorage 캐시에서 즉시 읽기 (서버 슬립 중에도 모의훈련 탭 바로 표시)
   const deptCacheKey = `deptConfig_${deptId || ''}`
+  const projects = projectConfig?.deptId === deptId ? projectConfig.projects : DEFAULT_PROJECTS
   const [showDrillMode, setShowDrillMode] = useState(() => {
     try { return !!JSON.parse(localStorage.getItem(deptCacheKey))?.showDrillMode } catch { return false }
   })
 
   // 서버에서 최신 사업/소속 설정 가져오기 (실패 시 기본값 사용)
   useEffect(() => {
+    let cancelled = false
+    let receivedLiveProjects = false
+    let cachedProjects
+    try {
+      cachedProjects = JSON.parse(localStorage.getItem(deptCacheKey))?.projects
+      if (Array.isArray(cachedProjects)) setProjectConfig({ deptId, projects: cachedProjects })
+    } catch {}
+
+    fetch('/kakao-config.json')
+      .then(res => res.json())
+      .then(config => {
+        const snapshot = config[deptId]?.projects
+        if (!cancelled && !receivedLiveProjects && !Array.isArray(cachedProjects) && Array.isArray(snapshot)) {
+          setProjectConfig({ deptId, projects: snapshot })
+        }
+      })
+      .catch(() => {})
+
     const API_URL = import.meta.env?.VITE_API_URL || ''
     const deptParam = deptId ? `?dept=${encodeURIComponent(deptId)}` : ''
     fetch(`${API_URL}/api/projects${deptParam}`)
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error('설정 조회 실패')
+        return res.json()
+      })
       .then(data => {
-        if (data.projects && Array.isArray(data.projects) && data.projects.length > 0) {
-          setProjects(data.projects)
+        if (cancelled) return
+        if (Array.isArray(data.projects)) {
+          receivedLiveProjects = true
+          setProjectConfig({ deptId, projects: data.projects })
         }
         if (data.showDrillMode !== undefined) {
           setShowDrillMode(!!data.showDrillMode)
@@ -98,6 +122,7 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
           const prev = JSON.parse(localStorage.getItem(deptCacheKey)) || {}
           localStorage.setItem(deptCacheKey, JSON.stringify({
             ...prev,
+            ...(receivedLiveProjects && { projects: data.projects }),
             showDrillMode: !!data.showDrillMode,
           }))
         } catch {}
@@ -105,7 +130,8 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
       .catch(() => {
         // 서버 연결 실패 시 기본값 유지
       })
-  }, [deptId])
+    return () => { cancelled = true }
+  }, [deptId, deptCacheKey])
 
   const PROJECT_OPTIONS = getProjectNames(projects)
 

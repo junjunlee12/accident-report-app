@@ -311,6 +311,9 @@ export default function AdminPage({ onAuthChange }) {
       })
       const result = await res.json()
       if (result.success) {
+        if (result.publicConfigSynced === false) {
+          alert('서버에 저장했습니다. 첫 화면에 사용하는 공개 설정은 아직 갱신되지 않았습니다. 잠시 후 다시 저장해 주세요.')
+        }
         setSaved(true)
         setTimeout(() => setSaved(false), 2000)
         checkServerStatus(selectedDept)

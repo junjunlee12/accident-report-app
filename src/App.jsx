@@ -211,7 +211,10 @@ function DeptPage({ adminLoggedIn, onShowLogin, onLogout }) {
     // 2순위: 백엔드에서 최신값 조회 (서버가 깨있으면 덮어씀, 슬립 중이면 스킵)
     const API_URL = import.meta.env?.VITE_API_URL || ''
     fetch(`${API_URL}/api/projects?dept=${encodeURIComponent(decodedDeptId)}`)
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error('설정 조회 실패')
+        return res.json()
+      })
       .then(data => {
         try {
           const prev = JSON.parse(localStorage.getItem(cacheKey)) || {}

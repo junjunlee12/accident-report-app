@@ -1,5 +1,116 @@
 {
   "매립운영처": {
-    "kakaoLink": "https://open.kakao.com/o/gphxVQui"
+    "kakaoLink": "https://open.kakao.com/o/gphxVQui",
+    "projects": [
+      {
+        "name": "수도권매립지관리공사",
+        "companies": [
+          {
+            "label": "매립운영처"
+          },
+          {
+            "label": "주민감시요원"
+          }
+        ]
+      },
+      {
+        "name": "제3매립장(1단계) 매립작업 및 부대공사",
+        "companies": [
+          {
+            "label": "(주)대우건설(하도급 포함)"
+          }
+        ]
+      },
+      {
+        "name": "수도권매립지 계측관리 용역",
+        "companies": [
+          {
+            "label": "(주)테스콤(하도급 포함)"
+          }
+        ]
+      },
+      {
+        "name": "통합계량대 인프라 유지관리용역",
+        "companies": [
+          {
+            "label": "(주)투비콤(하도급 포함)"
+          }
+        ]
+      }
+    ]
+  },
+  "경영지원처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "기술정보처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "기획조정처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "매립시설처": {
+    "kakaoLink": "",
+    "projects": [
+      {
+        "name": "새 사업명",
+        "companies": [
+          {
+            "label": "소속명"
+          }
+        ]
+      }
+    ]
+  },
+  "물환경처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "안전환경실": {
+    "kakaoLink": "",
+    "projects": [
+      {
+        "name": "새 사업명",
+        "companies": [
+          {
+            "label": "소속명"
+          }
+        ]
+      }
+    ]
+  },
+  "에너지사업처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "연구분석처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "자원사업처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "지역상생처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "체육공원처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "탄소사업처": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "홍보비서실": {
+    "kakaoLink": "",
+    "projects": []
+  },
+  "ESG전략실": {
+    "kakaoLink": "",
+    "projects": []
   }
 }
