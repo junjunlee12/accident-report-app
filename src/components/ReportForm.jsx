@@ -600,18 +600,25 @@ export default function ReportForm({ formData, setFormData, initialForm, deptId 
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">생년월일</label>
+                <label className="form-label" htmlFor="person-birth-date">생년월일</label>
                 <input
+                  id="person-birth-date"
                   type="date"
                   className="form-input"
                   value={form.birthDate}
                   onChange={e => update('birthDate', e.target.value)}
                 />
               </div>
-              <label className="form-group">입사년월일
-                <input className="form-input" type="date" value={form.employmentDate}
-                  onChange={e => update('employmentDate', e.target.value)} />
-              </label>
+              <div className="form-group">
+                <label className="form-label" htmlFor="person-employment-date">입사년월일</label>
+                <input
+                  id="person-employment-date"
+                  type="date"
+                  className="form-input"
+                  value={form.employmentDate}
+                  onChange={e => update('employmentDate', e.target.value)}
+                />
+              </div>
             </div>
             <div className="form-group">
               <label className="form-label">동업무경력</label>
