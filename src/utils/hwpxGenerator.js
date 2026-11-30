@@ -2,7 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import templateUrl from '../assets/report-template.hwpx?url'
 
 const REPORT_TITLE = '재난(산업재해)발생보고서'
-const DRILL_REPORT_TITLE = '(모의훈련) 재난(산업재해 발생보고서)'
+const DRILL_REPORT_TITLE = '(모의훈련) 재난(산업재해) 발생보고서'
 
 function applyDrillTitle(section) {
   const ruleWidth = 34000
